@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ApplyPilot | Applications</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui;color:#182d39;background:#f2f5f6;margin:0}main{max-width:1060px;margin:auto;padding:24px}header,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}b.logo{color:#08675d;letter-spacing:.08em}h1{font-size:30px;letter-spacing:-1px;margin:4px 0 16px}h2{font-size:19px;margin:0 0 10px}section{margin:16px 0;padding:20px;background:white;border:1px solid #dae3e6;border-radius:14px}p{margin:8px 0;color:#425764}button,select{max-width:100%;padding:10px 14px;border-radius:8px;border:1px solid #bfd1d6;color:#153e50;background:white;font:inherit;cursor:pointer}button:hover{border-color:teal}button.primary{background:#00695c;color:white;border-color:#00695c}button:disabled{opacity:.55;cursor:wait}input{accent-color:teal;width:18px;height:18px;vertical-align:middle}#msg{background:#dff0ea;color:#174f45;padding:12px 18px;border-radius:9px}#review{border:2px solid #ca8322;background:#fffaee}a{color:#08675d}article{padding:15px 0;border-top:1px solid #dae3e6;overflow-wrap:anywhere}article select{max-width:min(100%,360px)}small{color:#456071}#stop{color:#a33725}strong{font-weight:650}label{cursor:pointer}
+</style>
+<main><header><b class="logo">APPLYPILOT / 09</b><small>Local session · India time</small></header>
+<h1>Application desk</h1>
+<div class="flex"><button class="primary" id="find">Find jobs</button><label><input id="auto" type="checkbox"> Automatic submission for this batch</label><button id="stop">Stop batch</button></div>
+<p id="hint"></p><div id="msg" aria-live="polite">Connecting…</div>
+<section id="review" hidden><h2>Check the Chrome window</h2><strong id="which"></strong><p>Complete missing answers and verify the attachment. Use this dashboard to submit once. Do not click Submit in both windows.</p><button id="submit" class="primary">Submit this application</button> <button id="skip">Skip and close</button></section>
+<section><h2>Choose jobs and reviewed PDFs</h2><p>Direct Lever and Greenhouse forms only. Open each listing to verify location, qualifications, salary and work authorization. The list uses your search filters, not AI scores.</p><div id="list"></div>
+<p>Draft PDF uses your local backend. Open the saved file in generated_resumes before selecting it. Sites may receive details and files as soon as filling starts.</p>
+<label><input id="ok" type="checkbox"> I checked eligibility, the selected files and permission to automate these forms.</label><p><button class="primary" id="start">Start review</button></p></section>
+<section><h2>Application history</h2><p>Unconfirmed attempts count toward the daily limit. Verify with the employer before changing a record to “Not sent”, which enables retry.</p><div id="history"></div></section>
+</main>
+<script>
+const el=id=>document.getElementById(id), token="TOKEN_HERE";
+let s={},last='',old='',running=false;
+async function request(body){
+ const r=await fetch(body?'/action':'/state',{method:body?'POST':'GET',headers:{'X-ApplyPilot':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ const data=await r.json();if(!r.ok)throw Error(data.detail);return data;
+}
+function add(p,tag,text){let e=document.createElement(tag);e.textContent=text;p.append(e);return e}
+async function act(action,x={}){try{await request({action,...x});await refresh()}catch(e){alert(e.message)}}
+function link(p,j){const a=add(p,'a',j.company+' / '+j.title);a.href=j.apply_link||j.link;a.target='_blank';a.rel='noopener noreferrer'}
+function render(){
+ el('msg').textContent=s.message;el('auto').checked=s.mode==='auto';
+ el('hint').textContent=s.mode==='auto'?'Automatic • Simple supported forms can submit immediately. Extra questions pause for review.':'Review • Each submission waits for your approval.';
+ el('start').textContent=s.mode==='auto'?'Start automatic batch':'Start review';
+ for(let id of ['find','auto','start'])el(id).disabled=s.busy;
+ el('review').hidden=!s.pending;
+ el('which').textContent=s.pending?.text||'';
+ let sig=JSON.stringify([s.jobs,s.files]);
+ if(sig!==last){
+  last=sig;let p=el('list');p.replaceChildren();el('ok').checked=false;
+  for(let [key,j] of Object.entries(s.jobs)){
+   let row=add(p,'article','');row.dataset.key=key;
+   let box=add(row,'input','');box.type='checkbox';box.setAttribute('aria-label','Select '+j.title);
+   link(row,j);add(row,'p',j.location);
+   let line=add(row,'div','');line.className='flex';
+   add(line,'button','Draft PDF').onclick=()=>act('draft',{key});
+   let sel=add(line,'select','');sel.add(new Option('Select a reviewed PDF',''));
+   for(let f of s.files)sel.add(new Option(f,f))
+  }
+ }
+ let h=JSON.stringify(s.history);
+ if(h!==old){old=h;let p=el('history');p.textContent=s.history.length?'':'No attempts recorded yet.';
+  for(let j of s.history){let row=add(p,'article','');link(row,j);add(row,'p',j.stamp.replace('T',' ')+' · '+j.note);
+  let select=add(row,'select','');for(let t of s.statuses)select.add(new Option(t,t));select.value=j.status;
+  select.onchange=()=>{if(confirm('Update record to '+select.value+'?')){old='';act('status',{id:j.id,status:select.value})}else select.value=j.status}}
+ }
+}
+async function refresh(){if(running)return;running=true;try{s=await request();render()}catch(e){el('msg').textContent='Dashboard disconnected. Check the terminal.'}finally{running=false}}
+el('find').onclick=()=>act('find');el('stop').onclick=()=>act('stop');
+el('auto').onchange=e=>act('mode',{auto:e.target.checked});
+el('submit').onclick=()=>{if(confirm('Send this application now?'))act('submit',{id:s.pending.id})};
+el('skip').onclick=()=>act('skip',{id:s.pending.id});
+el('start').onclick=()=>{
+ const items=[...document.querySelectorAll('#list article')].filter(a=>a.querySelector('input').checked).map(a=>({key:a.dataset.key,pdf:a.querySelector('select').value}));
+ if(!items.length||items.some(i=>!i.pdf)||!el('ok').checked)return alert('Select a job, PDF and confirmation checkbox.');
+ if(confirm((s.mode==='auto'?'Authorize automatic submission for ':'Open and fill ')+items.length+' selected job(s)?')){
+ el('ok').checked=false;act('run',{approved:true,mode:s.mode,items})}
+};
+refresh();setInterval(refresh,1300);
+</script></html>

@@ -1,0 +1,7 @@
+{
+  "Greenhouse": ["stripe", "airbnb", "cloudflare", "enterpret", "superapp", "commerceiq", "scopely"],
+  "Lever": ["zimperium", "Wayground", "hevodata", "merklescience"],
+  "Ashby": ["aiprise", "ema", "parspec", "Meraki-Labs", "sarvam", "interview-kickstart", "emergence"],
+  "SmartRecruiters": ["BoschGroup", "Eurofins"],
+  "Himalayas": ["intern", "software engineer", "data engineer", "data analyst", "machine learning"]
+}
