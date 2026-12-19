@@ -1,0 +1,13 @@
+venv/
+.venv/
+.env
+__pycache__/
+**/__pycache__/
+*.pyc
+resumes/
+generated_resumes/
+*.db
+daily_reports/
+frontend/node_modules/
+backend/services/resume_details.json
+test_*.py
